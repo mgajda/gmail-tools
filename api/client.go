@@ -189,6 +189,24 @@ func getTokenFromWeb(config *oauth2.Config) *oauth2.Token {
 // tokenFromFile retrieves a Token from a given file path.
 // It returns the retrieved Token and any read error encountered.
 func tokenFromFile(file string) (*oauth2.Token, error) {
+	// Check file permissions for security
+	info, err := os.Stat(file)
+	if err != nil {
+		return nil, err
+	}
+
+	// Ensure token file is not readable by group or others (should be 0600)
+	perm := info.Mode().Perm()
+	if perm&0077 != 0 {
+		prnt.StderrLog.Printf("Warning: OAuth token file has insecure permissions %o\n", perm)
+		prnt.StderrLog.Printf("Fixing permissions to 0600 for security...\n")
+		err = os.Chmod(file, 0600)
+		if err != nil {
+			return nil, fmt.Errorf("failed to fix permissions on %s: %v", file, err)
+		}
+		prnt.StderrLog.Printf("Permissions fixed successfully.\n")
+	}
+
 	f, err := os.Open(file)
 	if err != nil {
 		return nil, err
@@ -213,6 +231,25 @@ func saveToken(file string, token *oauth2.Token) {
 
 func getClientSecret() ([]byte, error) {
 	secretFname := clientSecretFile()
+
+	// Check file permissions for security
+	info, err := os.Stat(secretFname)
+	if err != nil {
+		return nil, err
+	}
+
+	// Ensure file is not readable by group or others (should be 0600)
+	perm := info.Mode().Perm()
+	if perm&0077 != 0 {
+		prnt.StderrLog.Printf("Warning: client_secret.json has insecure permissions %o\n", perm)
+		prnt.StderrLog.Printf("Fixing permissions to 0600 for security...\n")
+		err = os.Chmod(secretFname, 0600)
+		if err != nil {
+			return nil, fmt.Errorf("failed to fix permissions on %s: %v", secretFname, err)
+		}
+		prnt.StderrLog.Printf("Permissions fixed successfully.\n")
+	}
+
 	return ioutil.ReadFile(secretFname)
 }
 
