@@ -2,8 +2,10 @@ package plugin
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	pluginlib "plugin"
+	"strings"
 
 	gm "google.golang.org/api/gmail/v1"
 
@@ -87,6 +89,33 @@ func LoadPlugins() []*Plugin {
 
 	prnt.LPrintln(prnt.Debug, "debug: Loading plugins:")
 	for _, file := range files {
+		// Security: Only load .so files
+		if !strings.HasSuffix(file, ".so") {
+			prnt.LPrintln(prnt.Debug, "debug: Skipping non-.so file:", file)
+			continue
+		}
+
+		// Security: Check file permissions
+		info, err := os.Stat(file)
+		if err != nil {
+			prnt.StderrLog.Printf("Error stat'ing plugin %s: %s\n", file, err)
+			continue
+		}
+
+		// Security: Reject world-writable files
+		if info.Mode().Perm()&0002 != 0 {
+			prnt.StderrLog.Printf("Security: Skipping world-writable plugin %s (permissions: %o)\n",
+				file, info.Mode().Perm())
+			continue
+		}
+
+		// Security: Reject group-writable files (optional but recommended)
+		if info.Mode().Perm()&0020 != 0 {
+			prnt.StderrLog.Printf("Security: Skipping group-writable plugin %s (permissions: %o)\n",
+				file, info.Mode().Perm())
+			continue
+		}
+
 		prnt.LPrintln(prnt.Debug, "debug:", file)
 		plg, err := pluginlib.Open(file)
 		if err != nil {
