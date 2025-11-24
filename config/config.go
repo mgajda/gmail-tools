@@ -65,6 +65,23 @@ func LoadConfigInto(confOut interface{}) string {
 		log.Fatalf("Failed to read file: %v", err)
 	}
 
+	// Security: Check config file permissions
+	info, err := os.Stat(confFname)
+	if err == nil {
+		perm := info.Mode().Perm()
+		// Warn if world-writable or world-readable
+		if perm&0022 != 0 {
+			prnt.StderrLog.Printf("Warning: config.yaml has insecure permissions %o\n", perm)
+			prnt.StderrLog.Printf("Config file contains command aliases that will be executed.\n")
+			prnt.StderrLog.Printf("Fixing permissions to 0600 for security...\n")
+			err = os.Chmod(confFname, 0600)
+			if err != nil {
+				log.Fatalf("Failed to fix permissions on %s: %v", confFname, err)
+			}
+			prnt.StderrLog.Printf("Permissions fixed successfully.\n")
+		}
+	}
+
 	err = yaml.Unmarshal(confData, confOut)
 	if err != nil {
 		log.Fatalf("Could not unmarshal: %v", err)
